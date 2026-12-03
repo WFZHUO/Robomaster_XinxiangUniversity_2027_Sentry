@@ -2,36 +2,26 @@
  * @file dvc_dr16.h
  * @author WangFongzhuo
  * @brief DR16遥控器DBUS协议解析与在线状态管理
- * @version 1.0
- * @date 2026-11-22 27赛季
+ * @version 2.0
+ * @date 2026-11-22
  */
 
 #ifndef DVC_DR16_H
 #define DVC_DR16_H
 
-/* Includes ------------------------------------------------------------------*/
-
 #include <stdint.h>
-
-/* Exported macros -----------------------------------------------------------*/
 
 // DR16遥控器DBUS协议数据帧长度, 单位: 字节
 #define DR16_RX_FRAME_LENGTH (18U)
 
-/* Exported types ------------------------------------------------------------*/
-
-/**
- * @brief 遥控器在线状态
- */
+// 遥控器在线状态
 enum Enum_DR16_Status
 {
     DR16_Status_DISABLE = 0,
     DR16_Status_ENABLE,
 };
 
-/**
- * @brief 拨杆状态, TRIG表示本帧发生了位置变化
- */
+// 拨杆状态, TRIG表示本帧发生了位置变化
 enum Enum_DR16_Switch_Status
 {
     DR16_Switch_Status_UNDEFINED = 0,
@@ -44,9 +34,7 @@ enum Enum_DR16_Switch_Status
     DR16_Switch_Status_DOWN,
 };
 
-/**
- * @brief 鼠标或键盘按键状态
- */
+// 鼠标或键盘按键状态
 enum Enum_DR16_Key_Status
 {
     DR16_Key_Status_FREE = 0,
@@ -55,9 +43,7 @@ enum Enum_DR16_Key_Status
     DR16_Key_Status_PRESSED,
 };
 
-/**
- * @brief 键盘按键编号, 与DBUS键盘位图对应
- */
+// 键盘按键编号, 与DBUS键盘位图对应
 enum Enum_DR16_Keyboard_Key
 {
     DR16_Key_W = 0,
@@ -78,9 +64,7 @@ enum Enum_DR16_Keyboard_Key
     DR16_Key_B,
 };
 
-/**
- * @brief 解码后的DBUS源数据
- */
+// 解码后的DBUS源数据
 struct Struct_DR16_UART_Data
 {
     uint16_t Channel_0;
@@ -98,9 +82,7 @@ struct Struct_DR16_UART_Data
     uint16_t Keyboard_Key;
 };
 
-/**
- * @brief 处理后的遥控器数据, 摇杆和拨轮归一化至[-1, 1]
- */
+// 处理后的遥控器数据, 摇杆和拨轮归一化至[-1, 1]
 struct Struct_DR16_Data
 {
     float Right_X;
@@ -118,14 +100,13 @@ struct Struct_DR16_Data
     Enum_DR16_Key_Status Keyboard_Key[16];
 };
 
-/**
- * @brief DR16遥控器
- * @note 只有Get_Status()==DR16_Status_ENABLE时才允许上层使用控制数据
- */
+// DR16遥控器类
 class Class_DR16
 {
 public:
     void Init();
+    void UART_RxCpltCallback(uint8_t *Rx_Data, uint16_t Length);
+    void TIM_1ms_Alive_PeriodElapsedCallback();
 
     inline Enum_DR16_Status Get_Status() const;
     inline float Get_Right_X() const;
@@ -141,16 +122,6 @@ public:
     inline Enum_DR16_Key_Status Get_Mouse_Left_Key() const;
     inline Enum_DR16_Key_Status Get_Mouse_Right_Key() const;
     inline Enum_DR16_Key_Status Get_Keyboard_Key(Enum_DR16_Keyboard_Key Key) const;
-
-    /**
-     * @brief UART接收完成回调, 传入drv_uart实际收到的缓冲区
-     */
-    void UART_RxCpltCallback(uint8_t *Rx_Data, uint16_t Length);
-
-    /**
-     * @brief 每1ms调用一次, 连续50ms无有效帧即掉线
-     */
-    void TIM_1ms_Alive_PeriodElapsedCallback();
 
 protected:
     // 摇杆/拨轮的物理范围为364~1684, 中值1024
@@ -170,8 +141,6 @@ protected:
     void Reset_Data_To_Safe_State();
 };
 
-/* Exported function definitions ---------------------------------------------*/
-
 inline Enum_DR16_Status Class_DR16::Get_Status() const { return DR16_Status; }
 inline float Class_DR16::Get_Right_X() const { return Data.Right_X; }
 inline float Class_DR16::Get_Right_Y() const { return Data.Right_Y; }
@@ -188,5 +157,3 @@ inline Enum_DR16_Key_Status Class_DR16::Get_Mouse_Right_Key() const { return Dat
 inline Enum_DR16_Key_Status Class_DR16::Get_Keyboard_Key(Enum_DR16_Keyboard_Key Key) const { return Data.Keyboard_Key[Key]; }
 
 #endif /* DVC_DR16_H */
-
-/*----------------------------------------------------------------------------*/

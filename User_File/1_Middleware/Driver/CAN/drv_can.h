@@ -3,7 +3,7 @@
  * @author WangFongzhuo
  * @brief CAN通信初始化与配置流程
  * @version 1.0
- * @date 2026-05-20 27赛季
+ * @date 2026-05-20
  */
 
 #ifndef DRV_CAN_H
@@ -70,16 +70,6 @@ void CAN_Init(FDCAN_HandleTypeDef *hfdcan, CAN_Callback Callback_Function);
  * @return uint8_t HAL执行状态
  */
 uint8_t CAN_Transmit_Data(FDCAN_HandleTypeDef *hfdcan, uint16_t ID, uint8_t *Data, uint16_t Length);
-
-/**
- * @brief CAN的TIM定时器中断发送回调函数
- */
-void TIM_100us_CAN_PeriodElapsedCallback();
-
-/**
- * @brief CAN的TIM定时器中断发送回调函数
- */
-void TIM_1ms_CAN_PeriodElapsedCallback();
 
 #endif /* DRV_CAN_H */
 

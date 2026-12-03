@@ -2,28 +2,79 @@
  * @file dvc_dr16.cpp
  * @author WangFongzhuo
  * @brief DR16遥控器DBUS协议解析与在线状态管理
- * @version 1.0
- * @date 2026-11-22 27赛季
+ * @version 2.0
+ * @date 2026-11-22
  */
-
-/* Includes ------------------------------------------------------------------*/
 
 #include "dvc_dr16.h"
 
-/* Function definitions ------------------------------------------------------*/
-
-/**
- * @brief 初始化遥控器
- */
+// 初始化遥控器
 void Class_DR16::Init()
 {
     Offline_Time = 50U;
     Reset_Data_To_Safe_State();
 }
 
-/**
- * @brief 解析并校验18字节DBUS数据
- */
+// UART通信接收完成回调函数
+void Class_DR16::UART_RxCpltCallback(uint8_t *Rx_Data, uint16_t Length)
+{
+    Struct_DR16_UART_Data raw_data = {};
+
+    if (Length != DR16_RX_FRAME_LENGTH || !Data_Process(Rx_Data, raw_data))
+    {
+        // 无效帧立即使控制数据失效, 不让旧指令继续生效
+        Offline_Time = 50U;
+        Reset_Data_To_Safe_State();
+        return;
+    }
+
+    bool online = (DR16_Status == DR16_Status_ENABLE);
+    Struct_DR16_Data temp_data = {};
+
+    temp_data.Right_X = (raw_data.Channel_0 - ROCKER_OFFSET) / ROCKER_NUM;
+    temp_data.Right_Y = (raw_data.Channel_1 - ROCKER_OFFSET) / ROCKER_NUM;
+    temp_data.Left_X = (raw_data.Channel_2 - ROCKER_OFFSET) / ROCKER_NUM;
+    temp_data.Left_Y = (raw_data.Channel_3 - ROCKER_OFFSET) / ROCKER_NUM;
+    temp_data.Yaw = (raw_data.Channel_Yaw - ROCKER_OFFSET) / ROCKER_NUM;
+
+    temp_data.Left_Switch = Judge_Switch(raw_data.Switch_1, Pre_UART_Rx_Data.Switch_1, online);
+    temp_data.Right_Switch = Judge_Switch(raw_data.Switch_2, Pre_UART_Rx_Data.Switch_2, online);
+
+    temp_data.Mouse_X = raw_data.Mouse_X / 32768.0f;
+    temp_data.Mouse_Y = raw_data.Mouse_Y / 32768.0f;
+    temp_data.Mouse_Z = raw_data.Mouse_Z / 32768.0f;
+    temp_data.Mouse_Left_Key = Judge_Key(raw_data.Mouse_Left_Key, Pre_UART_Rx_Data.Mouse_Left_Key, online);
+    temp_data.Mouse_Right_Key = Judge_Key(raw_data.Mouse_Right_Key, Pre_UART_Rx_Data.Mouse_Right_Key, online);
+
+    for (uint8_t i = 0; i < 16U; i++)
+    {
+        uint8_t key = (raw_data.Keyboard_Key >> i) & 0x01U;
+        uint8_t pre_key = (Pre_UART_Rx_Data.Keyboard_Key >> i) & 0x01U;
+        temp_data.Keyboard_Key[i] = Judge_Key(key, pre_key, online);
+    }
+
+    // 数据全部校验并计算完成后, 再提交对外可见的状态
+    Data = temp_data;
+    Pre_UART_Rx_Data = raw_data;
+    Offline_Time = 0U;
+    DR16_Status = DR16_Status_ENABLE;
+}
+
+// 每1ms更新一次失联计时, 50ms未收到有效帧则掉线
+void Class_DR16::TIM_1ms_Alive_PeriodElapsedCallback()
+{
+    if (Offline_Time < 50U)
+    {
+        Offline_Time++;
+    }
+
+    if (Offline_Time >= 50U && DR16_Status == DR16_Status_ENABLE)
+    {
+        Reset_Data_To_Safe_State();
+    }
+}
+
+// 解析并校验18字节DBUS数据
 bool Class_DR16::Data_Process(const uint8_t *Rx_Data, Struct_DR16_UART_Data &Raw_Data)
 {
     Raw_Data.Channel_0 = (Rx_Data[0] | (Rx_Data[1] << 8)) & 0x07FFU;
@@ -61,9 +112,7 @@ bool Class_DR16::Data_Process(const uint8_t *Rx_Data, Struct_DR16_UART_Data &Raw
     return true;
 }
 
-/**
- * @brief 判断拨杆位置和切换沿
- */
+// 判断拨杆位置和切换沿
 Enum_DR16_Switch_Status Class_DR16::Judge_Switch(uint8_t Status, uint8_t Pre_Status, bool Online)
 {
     if (Online)
@@ -109,9 +158,7 @@ Enum_DR16_Switch_Status Class_DR16::Judge_Switch(uint8_t Status, uint8_t Pre_Sta
     }
 }
 
-/**
- * @brief 判断按键按下与释放沿
- */
+// 判断按键按下与释放沿
 Enum_DR16_Key_Status Class_DR16::Judge_Key(uint8_t Status, uint8_t Pre_Status, bool Online)
 {
     if (Online && Status != Pre_Status)
@@ -122,77 +169,10 @@ Enum_DR16_Key_Status Class_DR16::Judge_Key(uint8_t Status, uint8_t Pre_Status, b
     return Status ? DR16_Key_Status_PRESSED : DR16_Key_Status_FREE;
 }
 
-/**
- * @brief UART通信接收完成回调函数
- */
-void Class_DR16::UART_RxCpltCallback(uint8_t *Rx_Data, uint16_t Length)
-{
-    Struct_DR16_UART_Data raw_data = {};
-
-    if (Length != DR16_RX_FRAME_LENGTH || !Data_Process(Rx_Data, raw_data))
-    {
-        // 无效帧立即使控制数据失效, 不让旧指令继续生效
-        Offline_Time = 50U;
-        Reset_Data_To_Safe_State();
-        return;
-    }
-
-    bool online = (DR16_Status == DR16_Status_ENABLE);
-    Struct_DR16_Data temp_data = {};
-
-    temp_data.Right_X = (raw_data.Channel_0 - ROCKER_OFFSET) / ROCKER_NUM;
-    temp_data.Right_Y = (raw_data.Channel_1 - ROCKER_OFFSET) / ROCKER_NUM;
-    temp_data.Left_X = (raw_data.Channel_2 - ROCKER_OFFSET) / ROCKER_NUM;
-    temp_data.Left_Y = (raw_data.Channel_3 - ROCKER_OFFSET) / ROCKER_NUM;
-    temp_data.Yaw = (raw_data.Channel_Yaw - ROCKER_OFFSET) / ROCKER_NUM;
-
-    temp_data.Left_Switch = Judge_Switch(raw_data.Switch_1, Pre_UART_Rx_Data.Switch_1, online);
-    temp_data.Right_Switch = Judge_Switch(raw_data.Switch_2, Pre_UART_Rx_Data.Switch_2, online);
-
-    temp_data.Mouse_X = raw_data.Mouse_X / 32768.0f;
-    temp_data.Mouse_Y = raw_data.Mouse_Y / 32768.0f;
-    temp_data.Mouse_Z = raw_data.Mouse_Z / 32768.0f;
-    temp_data.Mouse_Left_Key = Judge_Key(raw_data.Mouse_Left_Key, Pre_UART_Rx_Data.Mouse_Left_Key, online);
-    temp_data.Mouse_Right_Key = Judge_Key(raw_data.Mouse_Right_Key, Pre_UART_Rx_Data.Mouse_Right_Key, online);
-
-    for (uint8_t i = 0; i < 16U; i++)
-    {
-        uint8_t key = (raw_data.Keyboard_Key >> i) & 0x01U;
-        uint8_t pre_key = (Pre_UART_Rx_Data.Keyboard_Key >> i) & 0x01U;
-        temp_data.Keyboard_Key[i] = Judge_Key(key, pre_key, online);
-    }
-
-    // 数据全部校验并计算完成后, 再提交对外可见的状态
-    Data = temp_data;
-    Pre_UART_Rx_Data = raw_data;
-    Offline_Time = 0U;
-    DR16_Status = DR16_Status_ENABLE;
-}
-
-/**
- * @brief 每1ms更新一次失联计时, 50ms未收到有效帧则掉线
- */
-void Class_DR16::TIM_1ms_Alive_PeriodElapsedCallback()
-{
-    if (Offline_Time < 50U)
-    {
-        Offline_Time++;
-    }
-
-    if (Offline_Time >= 50U && DR16_Status == DR16_Status_ENABLE)
-    {
-        Reset_Data_To_Safe_State();
-    }
-}
-
-/**
- * @brief 清空失联后的控制输入
- */
+// 清空失联后的控制输入
 void Class_DR16::Reset_Data_To_Safe_State()
 {
     DR16_Status = DR16_Status_DISABLE;
     Data = {};
     Pre_UART_Rx_Data = {};
 }
-
-/*----------------------------------------------------------------------------*/

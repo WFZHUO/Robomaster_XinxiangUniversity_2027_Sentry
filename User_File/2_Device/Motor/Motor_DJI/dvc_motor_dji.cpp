@@ -10,6 +10,7 @@
 #include "fdcan.h"
 #include "drv_can.h"
 #include <limits>
+#include <stdint.h>
 
 // CAN发送缓冲区
 // 维度	含义
@@ -63,7 +64,6 @@ uint8_t Motor_DJI_CAN_Transmit(FDCAN_HandleTypeDef *hfdcan, uint16_t can_tx_id)
 void Class_Motor_DJI::Init_Common(FDCAN_HandleTypeDef *hfdcan, Enum_Motor_DJI_CAN_RX_ID can_rx_id, uint16_t can_tx_id)
 {
     CAN_Rx_ID = can_rx_id;
-    Tx_Data = nullptr;
 
     if (hfdcan == nullptr)
     {
@@ -208,6 +208,8 @@ void Class_Motor_DJI::TIM_Calculate_PeriodElapsedCallback()
         External_Angle_Flag = false;
         External_Omega_Flag = false;
 
+        CAN_Tx_Current = 0;
+
         Tx_Data[0] = 0;
         Tx_Data[1] = 0;
         return;
@@ -217,6 +219,7 @@ void Class_Motor_DJI::TIM_Calculate_PeriodElapsedCallback()
 
     float current = Target_Current + Feedforward_Current;
 
+    // 限制电流指令在协议允许范围内
     if (current > Max_Current)
     {
         current = Max_Current;

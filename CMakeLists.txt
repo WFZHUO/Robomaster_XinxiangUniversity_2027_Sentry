@@ -94,6 +94,7 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     User_File/2_Device/BSP/Power/bsp_power.cpp
     User_File/3_Chariot/Chassis/crt_chassis.cpp
     User_File/4_Interaction/ita_robot.cpp
+    User_File/2_Device/Motor/Motor_DM/dvc_motor_dm.cpp
 )
 
 # Add include paths
@@ -121,6 +122,7 @@ target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE
     User_File/2_Device/BSP/Power
     User_File/3_Chariot/Chassis
     User_File/4_Interaction
+    User_File/2_Device/Motor/Motor_DM
 )
 
 # Add project symbols (macros)

@@ -276,7 +276,7 @@ void Task_Init()
 
     // 初始化波形
     Waveform.Init();
-    Waveform.Sine(8.0f, 0.0625f);
+    Waveform.Sine(1.0f, 1.0f);
 
     // 初始化USB
     USB_Init(USB0_Callback);

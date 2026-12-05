@@ -97,6 +97,8 @@ public:
     inline void Set_Feedforward_Omega(float omega);
     inline void Set_Feedforward_Current(float current);
 
+    inline int16_t Get_CAN_Tx_Current() const;
+
     inline float Get_External_Angle() const;
     inline float Get_External_Omega() const;
     inline void Set_Now_External_Angle(float angle);
@@ -118,9 +120,9 @@ protected:
 
     static constexpr int32_t ENCODER_NUM_PER_ROUND = 8192;
     float Gearbox_Rate = 1.0f;
-    float Current_To_Out = 1.0f;  // 电流到输出的转换系数
-    float Max_Current = 0.0f;   // 理论最大电流输出值
-    float Current_To_Torque = 0.0f;  // 减速前转矩常数，N·m/A
+    float Current_To_Out = 1.0f;        // 电流到输出的转换系数
+    float Max_Current = 0.0f;           // 理论最大电流输出值
+    float Current_To_Torque = 0.0f;     // 减速前转矩常数，N·m/A
 
     Enum_Motor_DJI_Control_Method Control_Method = Motor_DJI_Control_Method_CURRENT;
     
@@ -190,6 +192,8 @@ inline float Class_Motor_DJI::Get_Feedforward_Omega() const { return Feedforward
 inline float Class_Motor_DJI::Get_Feedforward_Current() const { return Feedforward_Current; }
 inline void Class_Motor_DJI::Set_Feedforward_Omega(float omega) { Feedforward_Omega = omega; }
 inline void Class_Motor_DJI::Set_Feedforward_Current(float current) { Feedforward_Current = current; }
+
+inline int16_t Class_Motor_DJI::Get_CAN_Tx_Current() const { return CAN_Tx_Current; }
 
 inline float Class_Motor_DJI::Get_External_Angle() const { return Now_External_Angle; }
 inline float Class_Motor_DJI::Get_External_Omega() const { return Now_External_Omega; }

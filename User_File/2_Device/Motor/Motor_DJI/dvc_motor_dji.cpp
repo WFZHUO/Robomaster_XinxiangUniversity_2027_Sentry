@@ -20,7 +20,7 @@
 static uint8_t CAN_Tx_Data[3][4][8] = {};
 
 // 统一CAN发送函数
-uint8_t Motor_DJI_CAN_Transmit(FDCAN_HandleTypeDef *hfdcan, uint16_t can_tx_id)
+uint8_t Motor_DJI_CAN_Transmit(FDCAN_HandleTypeDef *hfdcan, Enum_Motor_DJI_CAN_TX_ID can_tx_id)
 {
     if (hfdcan == nullptr)
     {
@@ -45,10 +45,10 @@ uint8_t Motor_DJI_CAN_Transmit(FDCAN_HandleTypeDef *hfdcan, uint16_t can_tx_id)
 
     switch (can_tx_id)
     {
-        case 0x200: group_index = 0; break;
-        case 0x1FF: group_index = 1; break;
-        case 0x1FE: group_index = 2; break;
-        case 0x2FE: group_index = 3; break;
+        case Motor_DJI_TX_ID_0x200: group_index = 0; break;
+        case Motor_DJI_TX_ID_0x1FF: group_index = 1; break;
+        case Motor_DJI_TX_ID_0x1FE: group_index = 2; break;
+        case Motor_DJI_TX_ID_0x2FE: group_index = 3; break;
         default: return HAL_ERROR;
     }
 
@@ -61,7 +61,7 @@ uint8_t Motor_DJI_CAN_Transmit(FDCAN_HandleTypeDef *hfdcan, uint16_t can_tx_id)
 }
 
 // 公共初始化
-void Class_Motor_DJI::Init_Common(FDCAN_HandleTypeDef *hfdcan, Enum_Motor_DJI_CAN_RX_ID can_rx_id, uint16_t can_tx_id)
+void Class_Motor_DJI::Init_Common(FDCAN_HandleTypeDef *hfdcan, Enum_Motor_DJI_CAN_RX_ID can_rx_id, Enum_Motor_DJI_CAN_TX_ID can_tx_id)
 {
     CAN_Rx_ID = can_rx_id;
 
@@ -89,28 +89,28 @@ void Class_Motor_DJI::Init_Common(FDCAN_HandleTypeDef *hfdcan, Enum_Motor_DJI_CA
 
     switch (can_tx_id)
     {
-        case 0x200:
+        case Motor_DJI_TX_ID_0x200:
             group_index = 0;
-            if (can_rx_id >= Motor_DJI_ID_0x201 && can_rx_id <= Motor_DJI_ID_0x204)
+            if (can_rx_id >= Motor_DJI_RX_ID_0x201 && can_rx_id <= Motor_DJI_RX_ID_0x204)
             {
-                motor_index = can_rx_id - Motor_DJI_ID_0x201;
+                motor_index = can_rx_id - Motor_DJI_RX_ID_0x201;
             }
             break;
 
-        case 0x1FF:
-        case 0x1FE:
-            group_index = (can_tx_id == 0x1FF) ? 1 : 2;
-            if (can_rx_id >= Motor_DJI_ID_0x205 && can_rx_id <= Motor_DJI_ID_0x208)
+        case Motor_DJI_TX_ID_0x1FF:
+        case Motor_DJI_TX_ID_0x1FE:
+            group_index = (can_tx_id == Motor_DJI_TX_ID_0x1FF) ? 1 : 2;
+            if (can_rx_id >= Motor_DJI_RX_ID_0x205 && can_rx_id <= Motor_DJI_RX_ID_0x208)
             {
-                motor_index = can_rx_id - Motor_DJI_ID_0x205;
+                motor_index = can_rx_id - Motor_DJI_RX_ID_0x205;
             }
             break;
 
-        case 0x2FE:
+        case Motor_DJI_TX_ID_0x2FE:
             group_index = 3;
-            if (can_rx_id >= Motor_DJI_ID_0x209 && can_rx_id <= Motor_DJI_ID_0x20B)
+            if (can_rx_id >= Motor_DJI_RX_ID_0x209 && can_rx_id <= Motor_DJI_RX_ID_0x20B)
             {
-                motor_index = can_rx_id - Motor_DJI_ID_0x209;
+                motor_index = can_rx_id - Motor_DJI_RX_ID_0x209;
             }
             break;
     }
@@ -284,9 +284,9 @@ void Class_Motor_DJI::PID_Calculate()
 // M3508电机初始化
 void Class_Motor_DJI_M3508::Init(FDCAN_HandleTypeDef *hfdcan, Enum_Motor_DJI_CAN_RX_ID can_rx_id, float gearbox_rate)
 {
-    uint16_t can_tx_id = (can_rx_id <= Motor_DJI_ID_0x204) ? 0x200 : 0x1FF;
+    CAN_Tx_ID = (can_rx_id <= Motor_DJI_RX_ID_0x204) ? Motor_DJI_TX_ID_0x200 : Motor_DJI_TX_ID_0x1FF;
 
-    Init_Common(hfdcan, can_rx_id, can_tx_id);
+    Init_Common(hfdcan, can_rx_id, CAN_Tx_ID);
     Gearbox_Rate = gearbox_rate;
     Current_To_Out = 16384.0f / 20.0f;
     Max_Current = 20.0f;
@@ -296,9 +296,9 @@ void Class_Motor_DJI_M3508::Init(FDCAN_HandleTypeDef *hfdcan, Enum_Motor_DJI_CAN
 // GM6020电机初始化
 void Class_Motor_DJI_GM6020::Init(FDCAN_HandleTypeDef *hfdcan, Enum_Motor_DJI_CAN_RX_ID can_rx_id, float gearbox_rate, int32_t encoder_offset)
 {
-    uint16_t can_tx_id = (can_rx_id <= Motor_DJI_ID_0x208) ? 0x1FE : 0x2FE;
+    CAN_Tx_ID = (can_rx_id <= Motor_DJI_RX_ID_0x208) ? Motor_DJI_TX_ID_0x1FE : Motor_DJI_TX_ID_0x2FE;
 
-    Init_Common(hfdcan, can_rx_id, can_tx_id);
+    Init_Common(hfdcan, can_rx_id, CAN_Tx_ID);
     Gearbox_Rate = gearbox_rate;
     Current_To_Out = 16384.0f / 3.0f;
     Max_Current = 3.0f;
@@ -311,9 +311,9 @@ void Class_Motor_DJI_GM6020::Init(FDCAN_HandleTypeDef *hfdcan, Enum_Motor_DJI_CA
 // M2006电机初始化
 void Class_Motor_DJI_M2006::Init(FDCAN_HandleTypeDef *hfdcan, Enum_Motor_DJI_CAN_RX_ID can_rx_id, float gearbox_rate)
 {
-    uint16_t can_tx_id = (can_rx_id <= Motor_DJI_ID_0x204) ? 0x200 : 0x1FF;
+    CAN_Tx_ID = (can_rx_id <= Motor_DJI_RX_ID_0x204) ? Motor_DJI_TX_ID_0x200 : Motor_DJI_TX_ID_0x1FF;
 
-    Init_Common(hfdcan, can_rx_id, can_tx_id);
+    Init_Common(hfdcan, can_rx_id, CAN_Tx_ID);
     Gearbox_Rate = gearbox_rate;
     Current_To_Out = 10000.0f / 10.0f;
     Max_Current = 10.0f;

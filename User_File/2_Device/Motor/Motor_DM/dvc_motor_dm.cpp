@@ -20,7 +20,7 @@
 static uint8_t CAN_Tx_Data[3][2][8] = {};
 
 // 统一CAN发送函数
-uint8_t Motor_DM_CAN_Transmit(FDCAN_HandleTypeDef *hfdcan, uint16_t can_tx_id)
+uint8_t Motor_DM_CAN_Transmit(FDCAN_HandleTypeDef *hfdcan, Enum_Motor_DM_CAN_TX_ID can_tx_id)
 {
     if (hfdcan == nullptr)
     {
@@ -45,8 +45,8 @@ uint8_t Motor_DM_CAN_Transmit(FDCAN_HandleTypeDef *hfdcan, uint16_t can_tx_id)
 
     switch (can_tx_id)
     {
-        case 0x3FE: group_index = 0; break;
-        case 0x4FE: group_index = 1; break;
+        case Motor_DM_TX_ID_0x3FE: group_index = 0; break;
+        case Motor_DM_TX_ID_0x4FE: group_index = 1; break;
         default: return HAL_ERROR;
     }
 
@@ -59,7 +59,7 @@ uint8_t Motor_DM_CAN_Transmit(FDCAN_HandleTypeDef *hfdcan, uint16_t can_tx_id)
 }
 
 // 电机初始化
-void Class_Motor_DM::Init(FDCAN_HandleTypeDef *hfdcan, Enum_Motor_DM_CAN_RX_ID can_rx_id, float max_current, float gearbox_rate, float current_to_torque, int32_t encoder_offset)
+void Class_Motor_DM::Init_Common(FDCAN_HandleTypeDef *hfdcan, Enum_Motor_DM_CAN_RX_ID can_rx_id, float max_current, float current_to_torque, float current_direction, int32_t encoder_offset)
 {
     CAN_Rx_ID = can_rx_id;
 
@@ -85,19 +85,19 @@ void Class_Motor_DM::Init(FDCAN_HandleTypeDef *hfdcan, Enum_Motor_DM_CAN_RX_ID c
         can_index = 2;
     }
 
-    uint8_t motor_id = can_rx_id - Motor_DM_ID_0x301;
+    uint8_t motor_id = can_rx_id - Motor_DM_RX_ID_0x301;
 
     group_index = motor_id / 4;
     motor_index = motor_id % 4;
 
     if (can_index >= 0 && group_index >= 0 && motor_index >= 0)
     {
+        CAN_Tx_ID = (group_index == 0) ? Motor_DM_TX_ID_0x3FE : Motor_DM_TX_ID_0x4FE;
         Tx_Data = &CAN_Tx_Data[can_index][group_index][motor_index * 2];
     }
 
     Max_Current = max_current;
-    Current_To_Out = 16384.0f / Max_Current;
-    Gearbox_Rate = gearbox_rate;
+    Current_To_Out = current_direction * 16384.0f / Max_Current;
     Encoder_Offset = encoder_offset;
     Current_To_Torque = current_to_torque;
 }
@@ -254,4 +254,22 @@ void Class_Motor_DM::PID_Calculate()
             break;
         }
     }
+}
+
+// 4310 V1.1 V2 电机初始化
+void Class_Motor_DM_4310_V1_1_V2::Init(FDCAN_HandleTypeDef *hfdcan, Enum_Motor_DM_CAN_RX_ID can_rx_id, int32_t encoder_offset)
+{
+    Class_Motor_DM::Init_Common(hfdcan, can_rx_id, 10.261194f, 1.029f, 1.0f, encoder_offset);
+}
+
+// 4310 V1.2 V4 电机初始化
+void Class_Motor_DM_4310_V1_2_V4::Init(FDCAN_HandleTypeDef *hfdcan, Enum_Motor_DM_CAN_RX_ID can_rx_id, int32_t encoder_offset)
+{
+    Class_Motor_DM::Init_Common(hfdcan, can_rx_id, 20.522388f, 0.9272f, -1.0f, encoder_offset);
+}
+
+// 4310P V4 电机初始化
+void Class_Motor_DM_4310P_V4::Init(FDCAN_HandleTypeDef *hfdcan, Enum_Motor_DM_CAN_RX_ID can_rx_id, int32_t encoder_offset)
+{
+    Class_Motor_DM::Init_Common(hfdcan, can_rx_id, 20.522388f, 0.9357f, -1.0f, encoder_offset);
 }

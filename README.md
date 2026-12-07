@@ -5,4 +5,4 @@
 此工程基于STM32H723VGT6开发，开发平台为达妙MC02开发板。
 
 当前工程仅开启 ICache，DCache 关闭。
-关于内存分配请详细见STM32H723XG_FLASH.ld
+关于内存分配请详细见STM32H723XG_FLASH.ld。

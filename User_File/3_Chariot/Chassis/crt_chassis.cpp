@@ -25,10 +25,10 @@ void Class_Chassis::Init(FDCAN_HandleTypeDef *hfdcan, float wheel_radius, float 
     Gearbox_Rate = gearbox_rate;
     Wheel_Max_Omega = wheel_max_omega;
 
-    Motor[0].Init(hfdcan, Motor_DJI_ID_0x201, Gearbox_Rate);
-    Motor[1].Init(hfdcan, Motor_DJI_ID_0x202, Gearbox_Rate);
-    Motor[2].Init(hfdcan, Motor_DJI_ID_0x203, Gearbox_Rate);
-    Motor[3].Init(hfdcan, Motor_DJI_ID_0x204, Gearbox_Rate);
+    Motor[0].Init(hfdcan, Motor_DJI_RX_ID_0x201, Gearbox_Rate);
+    Motor[1].Init(hfdcan, Motor_DJI_RX_ID_0x202, Gearbox_Rate);
+    Motor[2].Init(hfdcan, Motor_DJI_RX_ID_0x203, Gearbox_Rate);
+    Motor[3].Init(hfdcan, Motor_DJI_RX_ID_0x204, Gearbox_Rate);
 
     Motor[0].PID_Omega.Init(3.2f, 0.0f, 0.0f);
     Motor[1].PID_Omega.Init(3.2f, 0.0f, 0.0f);
@@ -135,7 +135,7 @@ void Class_Chassis::TIM_1ms_Control_PeriodElapsedCallback()
 // 底盘电机CAN集中发送
 void Class_Chassis::CAN_Transmit()
 {
-    Motor_DJI_CAN_Transmit(CAN_Handle, 0x200);
+    Motor_DJI_CAN_Transmit(CAN_Handle, Motor[0].Get_CAN_Tx_ID());
 }
 
 // 运动学逆解

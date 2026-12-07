@@ -23,18 +23,28 @@ enum Enum_Motor_DJI_Status
 // DJI电机CAN反馈报文ID
 enum Enum_Motor_DJI_CAN_RX_ID
 {
-    Motor_DJI_ID_UNDEFINED = 0,
-    Motor_DJI_ID_0x201 = 0x201,
-    Motor_DJI_ID_0x202 = 0x202,
-    Motor_DJI_ID_0x203 = 0x203,
-    Motor_DJI_ID_0x204 = 0x204,
-    Motor_DJI_ID_0x205 = 0x205,
-    Motor_DJI_ID_0x206 = 0x206,
-    Motor_DJI_ID_0x207 = 0x207,
-    Motor_DJI_ID_0x208 = 0x208,
-    Motor_DJI_ID_0x209 = 0x209,
-    Motor_DJI_ID_0x20A = 0x20A,
-    Motor_DJI_ID_0x20B = 0x20B,
+    Motor_DJI_RX_ID_UNDEFINED = 0,
+    Motor_DJI_RX_ID_0x201 = 0x201,
+    Motor_DJI_RX_ID_0x202 = 0x202,
+    Motor_DJI_RX_ID_0x203 = 0x203,
+    Motor_DJI_RX_ID_0x204 = 0x204,
+    Motor_DJI_RX_ID_0x205 = 0x205,
+    Motor_DJI_RX_ID_0x206 = 0x206,
+    Motor_DJI_RX_ID_0x207 = 0x207,
+    Motor_DJI_RX_ID_0x208 = 0x208,
+    Motor_DJI_RX_ID_0x209 = 0x209,
+    Motor_DJI_RX_ID_0x20A = 0x20A,
+    Motor_DJI_RX_ID_0x20B = 0x20B,
+};
+
+// DJI电机CAN发送控制报文ID
+enum Enum_Motor_DJI_CAN_TX_ID
+{
+    Motor_DJI_TX_ID_UNDEFINED = 0,
+    Motor_DJI_TX_ID_0x200 = 0x200,
+    Motor_DJI_TX_ID_0x1FF = 0x1FF,
+    Motor_DJI_TX_ID_0x1FE = 0x1FE,
+    Motor_DJI_TX_ID_0x2FE = 0x2FE,
 };
 
 // 电机控制模式
@@ -72,6 +82,7 @@ public:
 
     inline Enum_Motor_DJI_Status Get_Status() const;
     inline Enum_Motor_DJI_CAN_RX_ID Get_CAN_Rx_ID() const;
+    inline Enum_Motor_DJI_CAN_TX_ID Get_CAN_Tx_ID() const;
 
     inline float Get_Current_To_Torque() const;
 
@@ -105,7 +116,8 @@ public:
     inline void Set_Now_External_Omega(float omega);
 
 protected:
-    Enum_Motor_DJI_CAN_RX_ID CAN_Rx_ID = Motor_DJI_ID_UNDEFINED;
+    Enum_Motor_DJI_CAN_RX_ID CAN_Rx_ID = Motor_DJI_RX_ID_UNDEFINED;
+    Enum_Motor_DJI_CAN_TX_ID CAN_Tx_ID = Motor_DJI_TX_ID_UNDEFINED;
     uint32_t Flag = 0;
     uint32_t Pre_Flag = 0;
     int16_t CAN_Tx_Current = 0;
@@ -121,7 +133,7 @@ protected:
     static constexpr int32_t ENCODER_NUM_PER_ROUND = 8192;
     float Gearbox_Rate = 1.0f;
     float Current_To_Out = 1.0f;        // 电流到输出的转换系数
-    float Max_Current = 0.0f;           // 理论最大电流输出值
+    float Max_Current = 0.0f;           // 理论协议最大电流输出值
     float Current_To_Torque = 0.0f;     // 减速前转矩常数，N·m/A
 
     Enum_Motor_DJI_Control_Method Control_Method = Motor_DJI_Control_Method_CURRENT;
@@ -138,7 +150,7 @@ protected:
     bool External_Angle_Flag = false;
     bool External_Omega_Flag = false;
 
-    void Init_Common(FDCAN_HandleTypeDef *hfdcan, Enum_Motor_DJI_CAN_RX_ID can_rx_id, uint16_t can_tx_id);
+    void Init_Common(FDCAN_HandleTypeDef *hfdcan, Enum_Motor_DJI_CAN_RX_ID can_rx_id, Enum_Motor_DJI_CAN_TX_ID can_tx_id);
     void Data_Process(uint8_t *data);
     void PID_Calculate();
 };
@@ -164,10 +176,11 @@ public:
     void Init(FDCAN_HandleTypeDef *hfdcan, Enum_Motor_DJI_CAN_RX_ID can_rx_id, float gearbox_rate = 36.0f);
 };
 
-uint8_t Motor_DJI_CAN_Transmit(FDCAN_HandleTypeDef *hfdcan, uint16_t can_tx_id);
+uint8_t Motor_DJI_CAN_Transmit(FDCAN_HandleTypeDef *hfdcan, Enum_Motor_DJI_CAN_TX_ID can_tx_id);
 
 inline Enum_Motor_DJI_Status Class_Motor_DJI::Get_Status() const { return Motor_Status; }
 inline Enum_Motor_DJI_CAN_RX_ID Class_Motor_DJI::Get_CAN_Rx_ID() const { return CAN_Rx_ID; }
+inline Enum_Motor_DJI_CAN_TX_ID Class_Motor_DJI::Get_CAN_Tx_ID() const { return CAN_Tx_ID; }
 
 inline float Class_Motor_DJI::Get_Current_To_Torque() const { return Current_To_Torque; }
 

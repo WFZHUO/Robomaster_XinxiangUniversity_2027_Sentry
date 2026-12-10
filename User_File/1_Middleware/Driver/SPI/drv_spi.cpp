@@ -400,6 +400,8 @@ extern "C" void HAL_SPI_TxCpltCallback(SPI_HandleTypeDef *hspi)
         return;
     }
 
+    const uint16_t tx_length = spi_manage_object->Tx_Buffer_Length;
+
     SPI_Deselect(spi_manage_object);
 
     SPI_Clear_Transfer_State(spi_manage_object);
@@ -408,7 +410,7 @@ extern "C" void HAL_SPI_TxCpltCallback(SPI_HandleTypeDef *hspi)
     {
         spi_manage_object->Callback_Function(spi_manage_object->Tx_Buffer,
                                              nullptr,
-                                             spi_manage_object->Tx_Buffer_Length,
+                                             tx_length,
                                              0U);
     }
 }
@@ -427,9 +429,12 @@ extern "C" void HAL_SPI_TxRxCpltCallback(SPI_HandleTypeDef *hspi)
         return;
     }
 
+    const uint16_t tx_length = spi_manage_object->Tx_Buffer_Length;
+    const uint16_t rx_length = spi_manage_object->Rx_Buffer_Length;
+
     spi_manage_object->Rx_Timestamp = SYS_Timestamp.Get_Current_Timestamp();
 
-    SPI_Rx_DCache_Invalidate(spi_manage_object->Rx_Buffer, spi_manage_object->Rx_Buffer_Length);
+    SPI_Rx_DCache_Invalidate(spi_manage_object->Rx_Buffer, rx_length);
 
     SPI_Deselect(spi_manage_object);
 
@@ -439,8 +444,8 @@ extern "C" void HAL_SPI_TxRxCpltCallback(SPI_HandleTypeDef *hspi)
     {
         spi_manage_object->Callback_Function(spi_manage_object->Tx_Buffer,
                                              spi_manage_object->Rx_Buffer,
-                                             spi_manage_object->Tx_Buffer_Length,
-                                             spi_manage_object->Rx_Buffer_Length);
+                                             tx_length,
+                                             rx_length);
     }
 }
 

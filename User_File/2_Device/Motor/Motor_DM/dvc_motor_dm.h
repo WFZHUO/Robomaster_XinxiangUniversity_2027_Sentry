@@ -13,7 +13,7 @@
 #ifndef DVC_MOTOR_DM_H
 #define DVC_MOTOR_DM_H
 
-#include "fdcan.h"
+#include "stm32h7xx_hal.h"
 #include "alg_pid.h"
 #include <stdint.h>
 

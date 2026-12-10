@@ -12,7 +12,7 @@
 
 #include "crt_chassis.h"
 #include "dvc_motor_dji.h"
-#include "fdcan.h"
+#include "stm32h7xx_hal.h"
 #include <cmath>
 
 // 底盘参数初始化

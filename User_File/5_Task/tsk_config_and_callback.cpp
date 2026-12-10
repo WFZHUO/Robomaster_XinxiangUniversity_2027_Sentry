@@ -26,6 +26,7 @@
 #include "ita_robot.h"
 #include "bsp_power.h"
 #include "dvc_motor_dm.h"
+#include "bsp_bmi088.h"
 
 /* Macros --------------------------------------------------------------------*/
 
@@ -364,6 +365,13 @@ void Task_Init()
     // 初始化W25Q64JV
     BSP_W25Q64JV.Init(&hospi1);
 
+    // 初始化BMI088并完成首次姿态解算
+    if (!BSP_BMI088.Init())
+    {
+        Error_Handler();
+        return;
+    }
+
     // 设置初始化完成标志位
     init_finished = true;
 }
@@ -373,13 +381,8 @@ void Task_Init()
  */
 void Task_Loop()
 {
-    static bool played = false;
-
-    if (played == false)
-    {
-        BuzzerSongs_Play_Godfather(0.0f);
-        played = true;
-    }
+    // 更新IMU数据及姿态解算
+    BSP_BMI088.Update();
 }
 
 /*----------------------------------------------------------------------------*/

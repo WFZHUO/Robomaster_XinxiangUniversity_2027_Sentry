@@ -11,7 +11,6 @@
 
 #include "dvc_dr16.h"
 #include "crt_chassis.h"
-#include "fdcan.h"
 
 // 机器人交互类
 class Class_Robot

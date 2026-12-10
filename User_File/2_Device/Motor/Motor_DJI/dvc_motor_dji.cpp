@@ -7,7 +7,7 @@
  */
 
 #include "dvc_motor_dji.h"
-#include "fdcan.h"
+#include "stm32h7xx_hal.h"
 #include "drv_can.h"
 #include <limits>
 #include <stdint.h>

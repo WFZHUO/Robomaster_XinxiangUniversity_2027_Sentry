@@ -8,7 +8,7 @@
  */
 
 #include "dvc_motor_dm.h"
-#include "fdcan.h"
+#include "stm32h7xx_hal.h"
 #include "drv_can.h"
 #include <stdint.h>
 

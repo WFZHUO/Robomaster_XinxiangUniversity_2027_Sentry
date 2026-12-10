@@ -13,7 +13,7 @@
 #ifndef CRT_CHASSIS_H
 #define CRT_CHASSIS_H
 
-#include "fdcan.h"
+#include "stm32h7xx_hal.h"
 #include "dvc_motor_dji.h"
 #include <stdint.h>
 

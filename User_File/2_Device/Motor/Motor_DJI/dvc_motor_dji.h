@@ -9,7 +9,7 @@
 #ifndef DVC_MOTOR_DJI_H
 #define DVC_MOTOR_DJI_H
 
-#include "fdcan.h"
+#include "stm32h7xx_hal.h"
 #include "alg_pid.h"
 #include <stdint.h>
 

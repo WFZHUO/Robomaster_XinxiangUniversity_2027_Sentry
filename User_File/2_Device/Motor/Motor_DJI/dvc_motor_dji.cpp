@@ -139,7 +139,19 @@ void Class_Motor_DJI::Data_Process(uint8_t *data)
     if (!Rx_Data.Encoder_Init_Flag)
     {
         Rx_Data.Pre_Encoder = encoder;
-        Rx_Data.Total_Encoder = Use_Absolute_Encoder ? (int64_t)encoder + Encoder_Offset : 0;
+
+        Rx_Data.Total_Encoder = Use_Absolute_Encoder ? ((int64_t)encoder + Encoder_Offset) % ENCODER_NUM_PER_ROUND : 0;
+
+        // 初始编码器角度归一化
+        if (Rx_Data.Total_Encoder >= ENCODER_NUM_PER_ROUND / 2)
+        {
+            Rx_Data.Total_Encoder -= ENCODER_NUM_PER_ROUND;
+        }
+        else if (Rx_Data.Total_Encoder < -ENCODER_NUM_PER_ROUND / 2)
+        {
+            Rx_Data.Total_Encoder += ENCODER_NUM_PER_ROUND;
+        }
+
         Rx_Data.Encoder_Init_Flag = true;
     }
     else

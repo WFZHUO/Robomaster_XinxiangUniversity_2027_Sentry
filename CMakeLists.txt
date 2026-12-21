@@ -98,6 +98,7 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     User_File/2_Device/BSP/BMI088/bsp_bmi088.cpp
     User_File/1_Middleware/Algorithm/QuaternionEKF/kalman_filter.c
     User_File/1_Middleware/Algorithm/QuaternionEKF/QuaternionEKF.c
+    User_File/3_Chariot/Gimbal/crt_gimbal.cpp
 )
 
 # Add include paths
@@ -128,6 +129,7 @@ target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE
     User_File/2_Device/Motor/Motor_DM
     User_File/2_Device/BSP/BMI088
     User_File/1_Middleware/Algorithm/QuaternionEKF
+    User_File/3_Chariot/Gimbal
 )
 
 # Add project symbols (macros)

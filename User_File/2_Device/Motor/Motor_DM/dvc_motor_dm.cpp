@@ -120,7 +120,19 @@ void Class_Motor_DM::Data_Process(uint8_t *data)
     if (!Rx_Data.Encoder_Init_Flag)
     {
         Rx_Data.Pre_Encoder = encoder;
-        Rx_Data.Total_Encoder = (int64_t)encoder + Encoder_Offset;
+
+        Rx_Data.Total_Encoder = ((int64_t)encoder + Encoder_Offset) % ENCODER_NUM_PER_ROUND;
+
+        // 初始编码器角度归一化
+        if (Rx_Data.Total_Encoder >= ENCODER_NUM_PER_ROUND / 2)
+        {
+            Rx_Data.Total_Encoder -= ENCODER_NUM_PER_ROUND;
+        }
+        else if (Rx_Data.Total_Encoder < -ENCODER_NUM_PER_ROUND / 2)
+        {
+            Rx_Data.Total_Encoder += ENCODER_NUM_PER_ROUND;
+        }
+
         Rx_Data.Encoder_Init_Flag = true;
     }
     else

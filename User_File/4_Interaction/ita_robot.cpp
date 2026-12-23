@@ -8,6 +8,7 @@
 
 #include "ita_robot.h"
 #include "fdcan.h"
+#include "alg_basic.h"
 
 // 机器人初始化
 void Class_Robot::Init()
@@ -63,11 +64,11 @@ void Class_Robot::CAN_2ms_Transmit()
 // 底盘控制
 void Class_Robot::Chassis_Control()
 {
-    constexpr float dead_zone = 10.0f / 660.0f;
+    float dead_zone = 10.0f / 660.0f;
 
-    const float x = DR16.Get_Left_X();
-    const float y = DR16.Get_Left_Y();
-    const float yaw = DR16.Get_Yaw();
+    float x = DR16.Get_Left_X();
+    float y = DR16.Get_Left_Y();
+    float yaw = -DR16.Get_Yaw();
 
     // 遥控器离线
     if (DR16.Get_Status() != DR16_Status_ENABLE)
@@ -101,29 +102,25 @@ void Class_Robot::Chassis_Control()
 // 云台控制
 void Class_Robot::Gimbal_Control()
 {
+    Enum_DR16_Switch_Status lever = DR16.Get_Left_Switch();
+
     // 遥控器离线
     if (DR16.Get_Status() != DR16_Status_ENABLE)
     {
-        Gimbal.Set_Yaw_Reference_Omega(0.0f);
-        Gimbal.Set_Pitch_Reference_Omega(0.0f);
         Gimbal.Set_Gimbal_Control_State(Gimbal_Control_State_DISABLE);
-        return;
     }
-
-    const auto lever = DR16.Get_Left_Switch();
-
-    // 首次上线自动请求使能，由云台检查姿态并恢复折叠
-    if (Gimbal.Get_Gimbal_State() == Gimbal_State_INIT)
+    // 遥控器上线，初始化恢复折叠
+    else if (Gimbal.Get_Gimbal_State() == Gimbal_State_INIT)
     {
         Last_Left_Switch = lever;
         Gimbal.Set_Gimbal_Command(Gimbal_Command_FOLD);
         Gimbal.Set_Gimbal_Control_State(Gimbal_Control_State_NORMAL);
-        return;
     }
 
+    // 云台失能
     if (Gimbal.Get_Gimbal_Control_State() != Gimbal_Control_State_NORMAL) return;
 
-    // 拨杆按变化沿处理，摇杆每个周期都要读取
+    // 左拨杆控制收展
     if (lever != Last_Left_Switch)
     {
         Last_Left_Switch = lever;
@@ -131,34 +128,35 @@ void Class_Robot::Gimbal_Control()
         else if (lever == DR16_Switch_Status_TRIG_UP_MIDDLE) Gimbal.Set_Gimbal_Command(Gimbal_Command_FOLD);
     }
 
-    // 仅在完全展开后接收右摇杆指令
-    if (Gimbal.Get_Gimbal_State() != Gimbal_State_WORKING)
-    {
-        Gimbal.Set_Yaw_Reference_Omega(0.0f);
-        Gimbal.Set_Pitch_Reference_Omega(0.0f);
-        return;
-    }
+    // 工作态允许右摇杆控制
+    if (Gimbal.Get_Gimbal_State() != Gimbal_State_WORKING) return;
 
-    constexpr float dt = 0.001f;
-    constexpr float dead_zone = 0.03f;
-    constexpr float yaw_max_omega = 2.0f;
-    constexpr float pitch_max_omega = 1.0f;
+    float dt = 0.001f;
+    float dead_zone = 0.03f;
+    float yaw_max_omega = 2.0f;
+    float pitch_max_omega = 1.0f;
 
-    // 手动目标在Pitch安全范围内各留1°，避免编码器量化或超调触发互锁
-    constexpr float deg_to_rad = 3.141592654f / 180.0f;
-    constexpr float pitch_min = -9.0f * deg_to_rad;
-    constexpr float pitch_max = 19.0f * deg_to_rad;
+    float x = DR16.Get_Right_X();
+    float y = DR16.Get_Right_Y();
 
-    const float x = DR16.Get_Right_X();
-    const float y = DR16.Get_Right_Y();
-    const float yaw_omega = fabsf(x) < dead_zone ? 0.0f : -x * yaw_max_omega;
-    const float pitch_omega = fabsf(y) < dead_zone ? 0.0f : y * pitch_max_omega;
+    // 摇杆映射角速度
+    float yaw_omega = fabsf(x) < dead_zone ? 0.0f : -x * yaw_max_omega;
+    float pitch_omega = fabsf(y) < dead_zone ? 0.0f : y * pitch_max_omega;
 
-    // 角速度积分为目标角，松杆保持目标角
-    const float yaw = Gimbal.Get_Target_Yaw_Mechanical_Angle() + yaw_omega * dt;
-    const float pitch = Gimbal.Get_Target_Pitch_Mechanical_Angle() + pitch_omega * dt;
+    // 角速度积分得到目标角度
+    float yaw = Gimbal.Get_Target_Yaw_Mechanical_Angle() + yaw_omega * dt;
+    float pitch = Gimbal.Get_Target_Pitch_Mechanical_Angle() + pitch_omega * dt;
+
+    // Pitch限位，两端各预留1°
+    float pitch_min = -9.0f * BASIC_MATH_DEG_TO_RAD;
+    float pitch_max = 19.0f * BASIC_MATH_DEG_TO_RAD;
+
+    pitch = fminf(fmaxf(pitch, pitch_min), pitch_max);
+    if (pitch <= pitch_min || pitch >= pitch_max) pitch_omega = 0.0f;
+
+    // 云台正常控制
     Gimbal.Set_Target_Yaw_Mechanical_Angle(yaw);
-    Gimbal.Set_Target_Pitch_Mechanical_Angle(fminf(fmaxf(pitch, pitch_min), pitch_max));
+    Gimbal.Set_Target_Pitch_Mechanical_Angle(pitch);
     Gimbal.Set_Yaw_Reference_Omega(yaw_omega);
-    Gimbal.Set_Pitch_Reference_Omega(pitch > pitch_min && pitch < pitch_max ? pitch_omega : 0.0f);
+    Gimbal.Set_Pitch_Reference_Omega(pitch_omega);
 }

@@ -12,7 +12,6 @@
 #include "stm32h7xx_hal.h"
 #include "dvc_motor_dm.h"
 #include <stdint.h>
-#include <float.h>
 
 // 云台控制状态
 enum Enum_Gimbal_Control_State
@@ -28,7 +27,7 @@ enum Enum_Gimbal_State
     Gimbal_State_FOLDED,            // 完全折叠
     Gimbal_State_UNFOLDING,         // 正在展开
     Gimbal_State_WORKING,           // 正常工作
-    Gimbal_State_FOLDING_PREPARE,   // 等待Yaw回正及Pitch回水平
+    Gimbal_State_FOLDING_PREPARE,   // 准备折叠：等待Yaw回正及Pitch回水平
     Gimbal_State_FOLDING,           // 正在折叠
 };
 
@@ -96,14 +95,12 @@ protected:
         Init_State_LOCKED,           // 禁止再次使能，直至复位
     };
 
-    // 仅用于本周期函数间传参，不在类中保存目标副本
+    // 本拍的机械目标角，速度统一使用各轴的Reference_Omega。
     struct Struct_Gimbal_Target
     {
         float Yaw_Angle;
         float Pitch_Angle;
         float Fold_Pitch_Angle;
-        float Yaw_Omega;
-        float Pitch_Omega;
     };
 
     FDCAN_HandleTypeDef *Yaw_CAN_Handle = nullptr;
@@ -130,7 +127,6 @@ protected:
     static constexpr int32_t Init_Pitch_Encoder_Error = 68;
 
     // FP目标角度限位
-    // 先用 -131° 验证过洞，P 保持水平。若高度不足，再评估恢复 -133.24° 并在折叠末段让 P 零电流自然贴合 AP。
     static constexpr float Fold_Pitch_Min_Angle = -131.0f * Deg_To_Rad;
     static constexpr float Fold_Pitch_Max_Angle = 0.0f;
 
@@ -141,17 +137,17 @@ protected:
     // FP未完全展开时，Yaw允许主动回正的范围
     static constexpr float Yaw_Fold_Return_Range = 10.0f * Deg_To_Rad;
 
-    // Yaw回正到位判断
+    // Yaw回正到位
     static constexpr float Yaw_Fold_Reach_Error = 2.0f * Deg_To_Rad;
     static constexpr float Yaw_Fold_Reach_Omega = 0.1f;
+
+    // Pitch回水平到位
+    static constexpr float Pitch_Fold_Reach_Error = 2.0f * Deg_To_Rad;
+    static constexpr float Pitch_Fold_Reach_Omega = 0.1f;
 
     // Pitch正常工作角度限位
     static constexpr float Pitch_Min_Angle = -10.0f * Deg_To_Rad;
     static constexpr float Pitch_Max_Angle = 20.0f * Deg_To_Rad;
-
-    // Pitch水平到位判断
-    static constexpr float Pitch_Fold_Reach_Error = 2.0f * Deg_To_Rad;
-    static constexpr float Pitch_Fold_Reach_Omega = 0.1f;
 
     // 四连杆机构几何参数，mm
     static constexpr float Link_AB = 52.169340f;
@@ -167,10 +163,9 @@ protected:
     float Yaw_Hold_Angle = 0.0f;         // 最近允许回正时的实测角
     float Fold_Pitch_Hold_Angle = 0.0f;  // 工作态退出时为死点，运动中暂停时为暂停点
 
-    // 回中轨迹，速度独立于上层摇杆前馈。Yaw相对本次选定的零位规划。
+    // Yaw以最近零位为基准规划，避免跨半圈时换向。
     float Yaw_Return_Error = 0.0f;
-    float Yaw_Return_Omega = 0.0f;
-    float Pitch_Return_Omega = 0.0f;
+    static constexpr float Pitch_Return_Acceleration = 2.0f;  // rad/s²
 
     // 四连杆引起的Pitch耦合角度，rad
     float Pitch_Coupling_Angle = 0.0f;
@@ -207,11 +202,10 @@ protected:
 
     // 1ms控制流程
     bool Check_Enable(float yaw_error);
-    Struct_Gimbal_Target Update_State_And_Targets(float yaw_error);
-    void Plan_Return(Struct_Gimbal_Target &target, bool entering, bool can_return, float yaw_error);
-    void Plan_Angle(float &angle, float &omega, float goal, float max_omega, float acceleration,
-                    float min_angle = -FLT_MAX, float max_angle = FLT_MAX);
-    void Motor_Control(const Struct_Gimbal_Target &target);
+    bool Update_State_And_Interlock(float yaw_error);
+    void Start_Return(float fp_hold, float yaw_error);
+    void Calculate_Target(Struct_Gimbal_Target &target, float yaw_error, bool can_return_yaw);
+    void Output_Target(const Struct_Gimbal_Target &target);
 };
 
 inline Enum_Gimbal_Control_State Class_Gimbal::Get_Gimbal_Control_State() const { return Gimbal_Control_State; }

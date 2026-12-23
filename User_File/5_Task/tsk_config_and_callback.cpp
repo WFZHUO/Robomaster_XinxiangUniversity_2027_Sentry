@@ -170,7 +170,7 @@ void Task1ms_Callback()
     Waveform_Out = Waveform.Update();
 
     Robot.TIM_1ms_Calculate_Callback();
-    Robot.CAN_Transmit();
+    Robot.CAN_1ms_Transmit();
 
     // Serialplot
     y_enco = Robot.Gimbal.Motor_Yaw.Get_Now_Encoder();
@@ -178,6 +178,17 @@ void Task1ms_Callback()
     p_enco = Robot.Gimbal.Motor_Pitch.Get_Now_Encoder();
 
     Serialplot.TIM_1ms_Write_PeriodElapsedCallback();
+
+    // 2ms任务
+    static uint16_t mod2 = 0;
+    mod2++;
+    if(mod2 == 2)
+    {
+        mod2 = 0;
+
+        Robot.TIM_2ms_Calculate_Callback();
+        Robot.CAN_2ms_Transmit();
+    }
 
     // 10ms任务
     static uint16_t mod10 = 0;

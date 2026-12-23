@@ -23,8 +23,10 @@ public:
 
     void Init();
     void TIM_1ms_Calculate_Callback();
+    void TIM_2ms_Calculate_Callback();
     void TIM_100ms_Alive_PeriodElapsedCallback();
-    void CAN_Transmit();
+    void CAN_1ms_Transmit();
+    void CAN_2ms_Transmit();
 
     inline float Get_Chassis_Max_Velocity_X() const;
     inline float Get_Chassis_Max_Velocity_Y() const;

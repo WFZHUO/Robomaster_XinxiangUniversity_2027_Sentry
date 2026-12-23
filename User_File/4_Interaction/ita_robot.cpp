@@ -24,16 +24,21 @@ void Class_Robot::TIM_1ms_Calculate_Callback()
 {
     DR16.TIM_1ms_Alive_PeriodElapsedCallback();
 
-    Chassis_Control();
-
-    Chassis.TIM_1ms_Resolution_PeriodElapsedCallback();
-    Chassis.TIM_1ms_Control_PeriodElapsedCallback();
-
     Gimbal_Control();
 
     Gimbal.TIM_1ms_Resolution_PeriodElapsedCallback();
     Gimbal.TIM_1ms_Control_PeriodElapsedCallback();
 }
+
+// 2ms周期回调
+void Class_Robot::TIM_2ms_Calculate_Callback()
+{
+    Chassis_Control();
+
+    Chassis.TIM_2ms_Resolution_PeriodElapsedCallback();
+    Chassis.TIM_2ms_Control_PeriodElapsedCallback();
+}
+
 
 // 100ms周期回调
 void Class_Robot::TIM_100ms_Alive_PeriodElapsedCallback()
@@ -43,35 +48,54 @@ void Class_Robot::TIM_100ms_Alive_PeriodElapsedCallback()
     Gimbal.TIM_100ms_Alive_PeriodElapsedCallback();
 }
 
-// CAN集中发送
-void Class_Robot::CAN_Transmit()
+// CAN 1ms 集中发送
+void Class_Robot::CAN_1ms_Transmit()
+{
+    Gimbal.CAN_Transmit();
+}
+
+// CAN 2ms 集中发送
+void Class_Robot::CAN_2ms_Transmit()
 {
     Chassis.CAN_Transmit();
-
-    Gimbal.CAN_Transmit();
 }
 
 // 底盘控制
 void Class_Robot::Chassis_Control()
 {
+    constexpr float dead_zone = 10.0f / 660.0f;
+
+    const float x = DR16.Get_Left_X();
+    const float y = DR16.Get_Left_Y();
+    const float yaw = DR16.Get_Yaw();
+
     // 遥控器离线
     if (DR16.Get_Status() != DR16_Status_ENABLE)
     {
         Chassis.Set_Chassis_Control_State(Chassis_Control_State_DISABLE);
+    }
+    // 遥控器上线，回中后使能
+    else if (Chassis.Get_Chassis_Control_State() == Chassis_Control_State_DISABLE)
+    {
+        if (fabsf(x) <= dead_zone && fabsf(y) <= dead_zone && fabsf(yaw) <= dead_zone)
+        {
+            Chassis.Set_Chassis_Control_State(Chassis_Control_State_NORMAL);
+        }
+    }
 
+    // 底盘失能
+    if (Chassis.Get_Chassis_Control_State() == Chassis_Control_State_DISABLE)
+    {
         Chassis.Set_Target_Velocity_X(0.0f);
         Chassis.Set_Target_Velocity_Y(0.0f);
         Chassis.Set_Target_Omega(0.0f);
-
         return;
     }
 
-    // 遥控器在线，启用底盘正常控制
-    Chassis.Set_Chassis_Control_State(Chassis_Control_State_NORMAL);
-
-    Chassis.Set_Target_Velocity_X(DR16.Get_Left_Y() * Chassis_Max_Velocity_X);
-    Chassis.Set_Target_Velocity_Y(-DR16.Get_Left_X() * Chassis_Max_Velocity_Y);
-    Chassis.Set_Target_Omega(-DR16.Get_Yaw() * Chassis_Max_Omega);
+    // 底盘正常控制
+    Chassis.Set_Target_Velocity_X(fabsf(y) <= dead_zone ? 0.0f : y * Chassis_Max_Velocity_X);
+    Chassis.Set_Target_Velocity_Y(fabsf(x) <= dead_zone ? 0.0f : -x * Chassis_Max_Velocity_Y);
+    Chassis.Set_Target_Omega(fabsf(yaw) <= dead_zone ? 0.0f : -yaw * Chassis_Max_Omega);
 }
 
 // 云台控制

@@ -34,8 +34,8 @@ public:
 
     void CAN_RxCpltCallback(uint32_t can_rx_id, uint8_t *data);
     void TIM_100ms_Alive_PeriodElapsedCallback();
-    void TIM_1ms_Resolution_PeriodElapsedCallback();
-    void TIM_1ms_Control_PeriodElapsedCallback();
+    void TIM_2ms_Resolution_PeriodElapsedCallback();
+    void TIM_2ms_Control_PeriodElapsedCallback();
     void CAN_Transmit();
 
     inline Enum_Chassis_Control_State Get_Chassis_Control_State() const;

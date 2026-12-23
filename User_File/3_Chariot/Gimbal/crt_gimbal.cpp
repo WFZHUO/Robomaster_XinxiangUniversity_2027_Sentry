@@ -173,7 +173,7 @@ bool Class_Gimbal::Check_Enable(float yaw_error)
     return true;
 }
 
-// 同一组到位条件用于状态切换和Yaw回正，按切换后的状态分配本拍目标
+// 按切换后的状态分配本周期目标。首次解锁与展开后的保持分别判定。
 Class_Gimbal::Struct_Gimbal_Target Class_Gimbal::Update_State_And_Targets(float yaw_error)
 {
     // 收展途中任一轴偏差超过5°时暂停，起步、恢复和到位仍按各轴原有容差及速度判断
@@ -184,12 +184,20 @@ Class_Gimbal::Struct_Gimbal_Target Class_Gimbal::Update_State_And_Targets(float 
     const bool ready = yaw_ready && pitch_ready;
     const bool pitch_safe = Now_Pitch_Mechanical_Angle >= Pitch_Min_Angle && Now_Pitch_Mechanical_Angle <= Pitch_Max_Angle;
 
-    // 展开到位只允许从折叠侧接近死点
-    const bool fp_still = fabsf(Now_Fold_Pitch_Mechanical_Omega) <= Fold_Pitch_Reach_Omega;
+    const float fp_error = Now_Fold_Pitch_Mechanical_Angle - Fold_Pitch_Max_Angle;
+    const float fp_speed = fabsf(Now_Fold_Pitch_Mechanical_Omega);
+    const bool fp_still = fp_speed <= Fold_Pitch_Reach_Omega;
     const bool fp_folded = fp_still && fabsf(Now_Fold_Pitch_Mechanical_Angle - Fold_Pitch_Min_Angle) <= Fold_Pitch_Reach_Error;
-    const bool fp_unfolded = fp_still && Now_Fold_Pitch_Mechanical_Angle >= Fold_Pitch_Max_Angle - Fold_Pitch_Reach_Error && Now_Fold_Pitch_Mechanical_Angle <= Fold_Pitch_Max_Angle;
+
+    // 首次展开和重新解锁均要求 FP 从折叠侧到位。
+    const bool fp_unfolded = fp_still && fp_error >= -Fold_Pitch_Reach_Error && fp_error <= 0.0f;
+
+    // 已展开后，死点正侧和速度阈值各留一格 DM 反馈余量，目标仍限制在 0°。
+    constexpr float fp_angle_step = 6.283185307f / 8192.0f;
+    constexpr float fp_speed_step = 0.00104719755f;
+    const bool fp_top_held = fp_error >= -Fold_Pitch_Reach_Error && fp_error <= fp_angle_step &&
+                             fp_speed <= Fold_Pitch_Reach_Omega + fp_speed_step;
     const bool unfold = Gimbal_Command == Gimbal_Command_UNFOLD;
-    const bool can_work = unfold && fp_unfolded && pitch_safe;
     const Enum_Gimbal_State moving_state = unfold ? Gimbal_State_UNFOLDING : Gimbal_State_FOLDING;
     const Enum_Gimbal_State previous_state = Gimbal_State;
 
@@ -220,7 +228,7 @@ Class_Gimbal::Struct_Gimbal_Target Class_Gimbal::Update_State_And_Targets(float 
             break;
 
         case Gimbal_State_WORKING:
-            if (!can_work)
+            if (!unfold || !fp_top_held || !pitch_safe)
             {
                 // 退出工作态，先保持FP在死点
                 Fold_Pitch_Hold_Angle = Fold_Pitch_Max_Angle;
@@ -232,11 +240,12 @@ Class_Gimbal::Struct_Gimbal_Target Class_Gimbal::Update_State_And_Targets(float 
         case Gimbal_State_FOLDING_PREPARE:
         {
             const bool hold_at_top = Fold_Pitch_Hold_Angle == Fold_Pitch_Max_Angle;
-            const bool fp_ready = hold_at_top ? fp_unfolded : fp_still;
+            // 中途暂停仍要求 FP 静止。主动折叠从保持区起步，不重新走展开解锁。
+            const bool fp_ready = hold_at_top ? (!unfold && fp_top_held) : fp_still;
             // 规划结束时参考角和速度精确归零，实测到位仍由ready判断
             const bool returned = Yaw_Return_Omega == 0.0f && Pitch_Return_Omega == 0.0f &&
                                   Yaw_Return_Error == 0.0f && Target_Pitch_Mechanical_Angle == 0.0f;
-            if (can_work) Gimbal_State = Gimbal_State_WORKING;
+            if (unfold && fp_unfolded && pitch_safe) Gimbal_State = Gimbal_State_WORKING;
             else if (returned && ready && fp_ready) Gimbal_State = moving_state;
             break;
         }
@@ -269,7 +278,11 @@ Class_Gimbal::Struct_Gimbal_Target Class_Gimbal::Update_State_And_Targets(float 
 
     if (Gimbal_State == Gimbal_State_UNFOLDING) target.Fold_Pitch_Angle = Fold_Pitch_Max_Angle;
 
-    const bool can_return = fp_unfolded ? pitch_safe : (pitch_ready && fabsf(yaw_error) <= Yaw_Fold_Return_Range);
+    // 折叠准备期间，FP 仍保持在死点时允许大角度回正，避免反馈跳一格就重置回中速度。
+    const bool folding_from_top = Gimbal_State == Gimbal_State_FOLDING_PREPARE && !unfold &&
+                                  Fold_Pitch_Hold_Angle == Fold_Pitch_Max_Angle && fp_top_held;
+    const bool can_return = (fp_unfolded || folding_from_top) ? pitch_safe :
+                            (pitch_ready && fabsf(yaw_error) <= Yaw_Fold_Return_Range);
     if (Gimbal_State == Gimbal_State_FOLDING_PREPARE)
     {
         Plan_Return(target, previous_state != Gimbal_State_FOLDING_PREPARE, can_return, yaw_error);

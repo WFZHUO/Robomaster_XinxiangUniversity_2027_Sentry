@@ -30,10 +30,10 @@ void Class_Chassis::Init(FDCAN_HandleTypeDef *hfdcan, float wheel_radius, float 
     Motor[2].Init(hfdcan, Motor_DJI_RX_ID_0x203, Gearbox_Rate);
     Motor[3].Init(hfdcan, Motor_DJI_RX_ID_0x204, Gearbox_Rate);
 
-    Motor[0].PID_Omega.Init(3.2f, 0.0f, 0.0f);
-    Motor[1].PID_Omega.Init(3.2f, 0.0f, 0.0f);
-    Motor[2].PID_Omega.Init(3.2f, 0.0f, 0.0f);
-    Motor[3].PID_Omega.Init(3.2f, 0.0f, 0.0f);
+    Motor[0].PID_Omega.Init(3.2f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.002f);
+    Motor[1].PID_Omega.Init(3.2f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.002f);
+    Motor[2].PID_Omega.Init(3.2f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.002f);
+    Motor[3].PID_Omega.Init(3.2f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.002f);
 }
 
 // 打包底盘电机CAN接收回调
@@ -72,7 +72,7 @@ void Class_Chassis::TIM_100ms_Alive_PeriodElapsedCallback()
 }
 
 // 状态解算
-void Class_Chassis::TIM_1ms_Resolution_PeriodElapsedCallback()
+void Class_Chassis::TIM_2ms_Resolution_PeriodElapsedCallback()
 {
     for (uint8_t i = 0; i < 4; i++)
     {
@@ -89,7 +89,7 @@ void Class_Chassis::TIM_1ms_Resolution_PeriodElapsedCallback()
 }
 
 // 控制回调函数
-void Class_Chassis::TIM_1ms_Control_PeriodElapsedCallback()
+void Class_Chassis::TIM_2ms_Control_PeriodElapsedCallback()
 {
     for (uint8_t i = 0; i < 4; i++)
     {
